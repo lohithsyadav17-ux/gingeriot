@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="robots" content="noindex, nofollow">
+    <title>Smart IoT-Based Ginger Cultivation</title>
+    <meta name="description"
+        content="Smart IoT-Based Ginger Cultivation Using AI and Environmental Monitoring - ESP8266 + DHT22 + Firebase">
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <!-- FontAwesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <!-- PWA Setup -->
+    <link rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="#2ecc71">
+
+    <!-- Firebase SDK (Compat v9) -->
+    <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
+    <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+    <div class="dashboard-container">
+
+        <!-- Header -->
+        <header class="header">
+            <div class="header-icon"><i class="fa-solid fa-leaf"></i></div>
+            <div class="header-text">
+                <h1>Smart IoT-Based Ginger Cultivation</h1>
+                <p>AI-Powered Environmental Monitoring &amp; Automation</p>
+            </div>
+            <div class="status-indicator-global">
+                <span class="status-dot dot-off" id="global-status-dot"></span>
+                <span id="global-status-text">Connecting to Firebase...</span>
+            </div>
+
+            <div class="user-profile">
+                <div class="user-info" id="user-info">
+                    <div class="user-avatar" id="user-avatar"></div>
+                    <span class="user-name" id="user-display-name"></span>
+                </div>
+                <button class="btn-logout" onclick="signOut()" title="Sign out" aria-label="Sign out">
+                    <i class="fa-solid fa-right-from-bracket"></i>
+                    <span>Logout</span>
+                </button>
+                <div class="firebase-badge firebase-connecting" id="firebase-badge">
+                    <i class="fa-solid fa-cloud"></i>
+                    <span id="firebase-status-text">Connecting...</span>
+                </div>
+            </div>
+        </header>
+
+        <!-- Device Connection Panel -->
+        <div class="panel connection-panel">
+            <div class="connection-header">
+                <h2><i class="fa-solid fa-wifi"></i> ESP8266 Device Connection</h2>
+                <div class="cloud-note">
+                    <i class="fa-solid fa-circle-info"></i>
+                    Data is received automatically via Firebase Cloud. Enter IP below only if on the same Wi-Fi.
+                </div>
+            </div>
+            <div class="connection-body">
+                <div class="input-group">
+                    <input type="text" id="esp-ip" placeholder="Local fallback (e.g., 192.168.1.100)" class="ip-input">
+                    <button class="btn btn-connect" id="btn-connect">
+                        <i class="fa-solid fa-link"></i> Connect Direct
+                    </button>
+                </div>
+                <p class="connection-status" id="connection-status"></p>
+            </div>
+        </div>
+
+        <!-- Main Content -->
+        <main class="main-content">
+
+            <!-- Live Sensor Data -->
+            <section class="panel sensor-panel">
+                <h2 class="panel-title"><i class="fa-solid fa-satellite-dish"></i> Live Sensor Data
+                    <span class="live-badge"><i class="fa-solid fa-circle"></i> LIVE</span>
+                </h2>
+                <div class="sensor-grid">
+                    <!-- Soil Moisture -->
+                    <div class="card sensor-card">
+                        <div class="card-icon moisture-icon"><i class="fa-solid fa-droplet"></i></div>
+                        <div class="card-info">
+                            <h3>Soil Moisture</h3>
+                            <p class="value" id="val-moisture">--</p>
+                            <p class="subtitle" id="moisture-state">Waiting for ESP8266...</p>
+                            <p class="optimal-label">Optimal: 60–80%</p>
+                        </div>
+                    </div>
+                    <!-- Temperature (DHT22) -->
+                    <div class="card sensor-card">
+                        <div class="card-icon temp-icon"><i class="fa-solid fa-temperature-half"></i></div>
+                        <div class="card-info">
+                            <h3>Temperature <small>(DHT22)</small></h3>
+                            <p class="value" id="val-temp">--</p>
+                            <p class="subtitle" id="temp-state">Waiting for ESP8266...</p>
+                            <p class="optimal-label">Optimal: 22–30°C</p>
+                        </div>
+                    </div>
+                    <!-- Humidity (DHT22) -->
+                    <div class="card sensor-card">
+                        <div class="card-icon humid-icon"><i class="fa-solid fa-cloud-rain"></i></div>
+                        <div class="card-info">
+                            <h3>Air Humidity <small>(DHT22)</small></h3>
+                            <p class="value" id="val-humidity">--</p>
+                            <p class="subtitle" id="humidity-state">Waiting for ESP8266...</p>
+                            <p class="optimal-label">Optimal: 70–90%</p>
+                        </div>
+                    </div>
+                    <!-- Pump Status -->
+                    <div class="card sensor-card pump-status-card" id="pump-card">
+                        <div class="card-icon pump-icon"><i class="fa-solid fa-power-off"></i></div>
+                        <div class="card-info">
+                            <h3>Pump Status</h3>
+                            <p class="value" id="val-pump">--</p>
+                            <p class="subtitle status-indicator">
+                                <span class="status-dot dot-off" id="pump-dot"></span>
+                                <span id="pump-indicator-text">Waiting for ESP8266...</span>
+                            </p>
+                        </div>
+                    </div>
+                </div>
+                <!-- Real Soil Moisture Bar -->
+                <div class="moisture-bar-section">
+                    <label class="bar-label">Soil Moisture Level</label>
+                    <div class="progress-container">
+                        <div class="progress-bar" id="moisture-bar" style="width:0%;background:#e0e6ed;"></div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- AI Advisory (ML Decision Tree) -->
+            <section class="panel ai-panel">
+                <h2 class="panel-title">
+                    <i class="fa-solid fa-robot"></i> AI Advisory System
+                    <span class="ml-badge">Rule-Based Advisory</span>
+                </h2>
+                <p class="ai-waiting" id="ai-waiting">⏳ Waiting for real sensor data to generate AI advice...</p>
+                <div class="ai-grid" id="ai-grid" style="display:none;">
+                    <div class="card ai-card" id="ai-irrigation-card">
+                        <div class="card-icon ai-icon-irrigation"><i class="fa-solid fa-faucet-drip"></i></div>
+                        <div class="card-info">
+                            <h3>Irrigation Advice</h3>
+                            <p class="ai-advice" id="ai-irrigation-advice"></p>
+                            <p class="ai-confidence" id="ai-irrigation-conf"></p>
+                        </div>
+                    </div>
+                    <div class="card ai-card" id="ai-disease-card">
+                        <div class="card-icon ai-icon-disease"><i class="fa-solid fa-bug"></i></div>
+                        <div class="card-info">
+                            <h3>Disease Risk</h3>
+                            <p class="ai-advice" id="ai-disease-advice"></p>
+                            <p class="ai-confidence" id="ai-disease-conf"></p>
+                        </div>
+                    </div>
+                    <div class="card ai-card" id="ai-growth-card">
+                        <div class="card-icon ai-icon-growth"><i class="fa-solid fa-seedling"></i></div>
+                        <div class="card-info">
+                            <h3>Growth Status</h3>
+                            <p class="ai-advice" id="ai-growth-advice"></p>
+                            <p class="ai-confidence" id="ai-growth-conf"></p>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Live AI Analytics Panel -->
+            <section class="panel analytics-panel">
+                <h2 class="panel-title">
+                    <i class="fa-solid fa-microchip"></i> Real-time AI Analytics
+                    <span class="live-badge"><i class="fa-solid fa-circle"></i> LIVE</span>
+                </h2>
+                <div class="analytics-grid">
+                    <!-- Field Health Score -->
+                    <div class="analytics-card">
+                        <div class="analytics-icon"><i class="fa-solid fa-heart-pulse"></i></div>
+                        <div class="analytics-content">
+                            <h3>Overall Field Health</h3>
+                            <div class="health-gauge">
+                                <span class="health-score" id="ai-health-val">--</span><span
+                                    class="health-max">/100</span>
+                            </div>
+                            <p class="analytics-sub" id="ai-health-desc">Waiting for more data...</p>
+                        </div>
+                    </div>
+                    <!-- Irrigation Predictor -->
+                    <div class="analytics-card">
+                        <div class="analytics-icon"><i class="fa-solid fa-chart-line"></i></div>
+                        <div class="analytics-content">
+                            <h3>Irrigation Predictor (Linear Regression)</h3>
+                            <p class="analytics-main" id="ai-prediction-val">Analyzing trend...</p>
+                            <p class="analytics-sub" id="ai-prediction-desc">Needs 5 readings to predict time to 55%
+                                moisture.</p>
+                        </div>
+                    </div>
+                    <!-- Anomaly Detection -->
+                    <div class="analytics-card anomaly-card">
+                        <div class="analytics-icon"><i class="fa-solid fa-triangle-exclamation"></i></div>
+                        <div class="analytics-content">
+                            <h3>Z-Score Anomaly Monitor</h3>
+                            <p class="analytics-main" id="ai-anomaly-val">System Normal</p>
+                            <p class="analytics-sub" id="ai-anomaly-desc">Monitoring for sudden environmental spikes.
+                            </p>
+                        </div>
+                    </div>
+                    <!-- Weather Context (NEW) -->
+                    <div class="analytics-card">
+                        <div class="analytics-icon"><i class="fa-solid fa-cloud-bolt"></i></div>
+                        <div class="analytics-content">
+                            <h3>Weather Forecast Context</h3>
+                            <p class="analytics-main" id="weather-val">Loading forecast...</p>
+                            <p class="analytics-sub" id="weather-desc">Open-Meteo live radar integration.</p>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Historical Charts -->
+            <section class="panel chart-panel">
+                <h2 class="panel-title"><i class="fa-solid fa-chart-area"></i> Historical Data (Last 20 Real Readings)
+                </h2>
+                <div class="chart-grid">
+                    <div class="chart-wrapper">
+                        <h4 class="chart-label"><i class="fa-solid fa-droplet"></i> Soil Moisture (%)</h4>
+                        <canvas id="moisture-chart"></canvas>
+                    </div>
+                    <div class="chart-wrapper">
+                        <h4 class="chart-label"><i class="fa-solid fa-temperature-half"></i> Temperature (°C)</h4>
+                        <canvas id="temp-chart"></canvas>
+                    </div>
+                    <div class="chart-wrapper">
+                        <h4 class="chart-label"><i class="fa-solid fa-cloud-rain"></i> Humidity (%)</h4>
+                        <canvas id="humidity-chart"></canvas>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Manual Pump Control -->
+            <section class="panel control-panel">
+                <h2 class="panel-title"><i class="fa-solid fa-sliders"></i> Remote Pump Control
+                    <span class="firebase-note">Via Firebase Cloud</span>
+                </h2>
+                <div class="control-buttons">
+                    <button class="btn btn-on" id="btn-on"><i class="fa-solid fa-play"></i> Turn Pump ON</button>
+                    <button class="btn btn-off" id="btn-off"><i class="fa-solid fa-stop"></i> Turn Pump OFF</button>
+                </div>
+                <p class="control-note">
+                    <i class="fa-solid fa-circle-info"></i>
+                    Auto-irrigates when moisture &lt;55%. Stops at &gt;80%. Commands sent via Firebase.
+                </p>
+            </section>
+
+            <!-- System Logs -->
+            <section class="panel logs-panel">
+                <h2 class="panel-title"><i class="fa-solid fa-terminal"></i> System Logs</h2>
+                <div class="logs-container" id="logs-container"></div>
+            </section>
+
+            <!-- Permanent Cloud Data Log (Firestore) -->
+            <section class="panel history-panel">
+                <h2 class="panel-title">
+                    <i class="fa-solid fa-database"></i> Firestore Permanent Data Log
+                    <span class="firebase-note">Last 10 Records</span>
+                </h2>
+                <div class="table-responsive">
+                    <table class="history-table">
+                        <thead>
+                            <tr>
+                                <th>Timestamp</th>
+                                <th>Moisture (%)</th>
+                                <th>Temperature (°C)</th>
+                                <th>Humidity (%)</th>
+                                <th>Pump State</th>
+                            </tr>
+                        </thead>
+                        <tbody id="history-table-body">
+                            <tr>
+                                <td colspan="5" class="table-loading">Waiting for Firestore sync...</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+
+        </main>
+
+        <!-- Footer -->
+        <footer class="footer">
+            <p>Smart IoT-Based Ginger Cultivation Using AI and Environmental Monitoring
+                &nbsp;|&nbsp; ESP8266 + DHT22 + Firebase + ML Decision Tree
+            </p>
+            <p style="margin-top: 8px; font-size: 0.85rem; color: var(--text-light);">&copy; 2026 <strong>Lohith
+                    S</strong>. All Rights Reserved. (AIML Final Year Project)</p>
+        </footer>
+    </div>
+
+    <script src="firebase_config.js"></script>
+    <script src="auth.js"></script>
+    <script src="ai_engine.js"></script>
+    <script src="ml_model.js"></script>
+    <script src="script.js"></script>
+    <script>
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register('sw.js').catch(err => console.log('SW setup failed:', err));
+            });
+        }
+    </script>
+</body>
+
+</html>

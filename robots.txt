@@ -1,0 +1,4 @@
+# GingerIoT Dashboard — Private agricultural IoT control panel
+# Disallow all crawlers — this is not a public website
+User-agent: *
+Disallow: /
